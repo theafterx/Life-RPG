@@ -1,0 +1,306 @@
+<!DOCTYPE html><html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Life RPG v2</title>
+<style>
+body{font-family:Arial, sans-serif;background:#0f0f14;color:white;margin:0}
+.container{max-width:1100px;margin:auto;padding:20px}
+h1{margin-top:0}
+.card{background:#1b1b22;border-radius:16px;padding:20px;margin-bottom:20px;box-shadow:0 10px 25px rgba(0,0,0,0.3)}
+button{background:#6b8cff;border:none;padding:8px 14px;border-radius:10px;color:white;cursor:pointer}
+input,select{padding:8px;border-radius:10px;border:none;margin-right:10px;margin-top:10px}
+.progress{height:20px;background:#333;border-radius:10px;margin-top:10px}
+.progress-bar{height:100%;background:#6b8cff;border-radius:10px;width:0%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}.task{display:flex;justify-content:space-between;align-items:center;margin-top:10px;background:#262631;padding:10px;border-radius:10px}
+
+.skill{margin-top:10px} .skill-bar{height:12px;background:#333;border-radius:10px;margin-top:4px} .skill-progress{height:100%;background:#00d68f;border-radius:10px;width:0%}
+
+.badge{background:#ffb347;color:black;padding:6px 10px;border-radius:8px;margin-right:6px;font-size:12px;display:inline-block;margin-top:6px}
+
+.avatar{font-size:50px;margin-bottom:10px}
+
+.stat{margin-top:6px;font-size:14px} </style>
+
+</head>
+<body>
+<div class="container"><h1>🎮 Life RPG v2</h1><div class="card">
+<div class="avatar" id="avatar">🧑</div>
+<p>Niveau : <span id="level"></span></p>
+<p>XP : <span id="xp"></span> / <span id="next"></span></p>
+<div class="progress"><div id="bar" class="progress-bar"></div></div>
+</div><div class="grid"><div class="card">
+<h2>📋 Quêtes</h2>
+<input id="taskInput" placeholder="Nouvelle quête">
+<select id="skillSelect"></select>
+<button onclick="addTask()">Ajouter</button>
+<div id="tasks"></div>
+</div><div class="card">
+<h2>🧠 Compétences</h2>
+<input id="skillInput" placeholder="Nouvelle compétence">
+<button onclick="addSkill()">Ajouter</button>
+<div id="skills"></div>
+</div></div><div class="grid"><div class="card">
+<h2>🔥 Habitudes quotidiennes</h2>
+<input id="habitInput" placeholder="Nouvelle habitude">
+<button onclick="addHabit()">Ajouter</button>
+<div id="habits"></div>
+</div><div class="card">
+<h2>🏆 Succès</h2>
+<div id="badges"></div>
+</div></div><div class="card">
+<h2>📊 Statistiques</h2>
+<div class="stat">Quêtes terminées : <span id="statTasks"></span></div>
+<div class="stat">XP total gagné : <span id="statXP"></span></div>
+<div class="stat">Habitudes complétées : <span id="statHabits"></span></div>
+</div></div><script>
+let data = JSON.parse(localStorage.getItem("lifeRPG2")) || {
+
+xp:0,
+level:1,
+next:100,
+
+tasks:[],
+skills:{},
+habits:[],
+badges:[],
+
+stats:{
+ tasks:0,
+ xp:0,
+ habits:0
+}
+
+}
+
+function save(){
+localStorage.setItem("lifeRPG2",JSON.stringify(data))
+}
+
+function updateLevel(){
+
+while(data.xp >= data.next){
+
+ data.xp -= data.next
+ data.level++
+ data.next = Math.floor(data.next*1.3)
+ unlockBadge("Niveau "+data.level)
+
+}
+
+}
+
+function updateAvatar(){
+
+const avatar=document.getElementById("avatar")
+
+if(data.level <5) avatar.innerText="🧑"
+else if(data.level <10) avatar.innerText="🧑‍💻"
+else if(data.level <20) avatar.innerText="🧙"
+else avatar.innerText="👑"
+
+}
+
+function gainXP(amount,skill){
+
+ data.xp += amount
+ data.stats.xp += amount
+
+ if(skill && data.skills[skill]!=undefined){
+ data.skills[skill]+=amount
+ }
+
+ updateLevel()
+ save()
+ render()
+
+}
+
+function addTask(){
+
+const text=document.getElementById("taskInput").value
+const skill=document.getElementById("skillSelect").value
+
+if(!text) return
+
+data.tasks.push({text,skill})
+
+save()
+render()
+
+document.getElementById("taskInput").value=""
+
+}
+
+function completeTask(i){
+
+const t=data.tasks[i]
+
+data.stats.tasks++
+
+gainXP(25,t.skill)
+
+data.tasks.splice(i,1)
+
+save()
+render()
+
+}
+
+function addSkill(){
+
+const name=document.getElementById("skillInput").value
+
+if(!name) return
+
+data.skills[name]=0
+
+save()
+render()
+
+document.getElementById("skillInput").value=""
+
+}
+
+function addHabit(){
+
+const name=document.getElementById("habitInput").value
+
+if(!name) return
+
+data.habits.push({name,done:false})
+
+save()
+render()
+
+document.getElementById("habitInput").value=""
+
+}
+
+function toggleHabit(i){
+
+let h=data.habits[i]
+
+h.done=!h.done
+
+if(h.done){
+ gainXP(15)
+ data.stats.habits++
+}
+
+save()
+render()
+
+}
+
+function unlockBadge(name){
+
+if(!data.badges.includes(name)){
+ data.badges.push(name)
+}
+
+}
+
+function render(){
+
+updateAvatar()
+
+// level
+
+document.getElementById("level").innerText=data.level
+
+document.getElementById("xp").innerText=data.xp
+
+document.getElementById("next").innerText=data.next
+
+document.getElementById("bar").style.width=(data.xp/data.next*100)+"%"
+
+// tasks
+
+const tasksDiv=document.getElementById("tasks")
+
+tasksDiv.innerHTML=""
+
+data.tasks.forEach((t,i)=>{
+
+const div=document.createElement("div")
+
+div.className="task"
+
+div.innerHTML=`<span>${t.text} (${t.skill||"général"})</span><button onclick="completeTask(${i})">Terminer</button>`
+
+tasksDiv.appendChild(div)
+
+})
+
+// skills
+
+const skillDiv=document.getElementById("skills")
+const select=document.getElementById("skillSelect")
+
+skillDiv.innerHTML=""
+select.innerHTML='<option value="">général</option>'
+
+Object.keys(data.skills).forEach(skill=>{
+
+const val=data.skills[skill]
+const percent=Math.min(val/500*100,100)
+
+const box=document.createElement("div")
+box.className="skill"
+box.innerHTML=`${skill}<div class="skill-bar"><div class="skill-progress" style="width:${percent}%"></div></div>`
+
+skillDiv.appendChild(box)
+
+const opt=document.createElement("option")
+opt.value=skill
+opt.textContent=skill
+select.appendChild(opt)
+
+})
+
+// habits
+
+const habitDiv=document.getElementById("habits")
+habitDiv.innerHTML=""
+
+data.habits.forEach((h,i)=>{
+
+const div=document.createElement("div")
+
+div.className="task"
+
+div.innerHTML=`<span>${h.name}</span><button onclick="toggleHabit(${i})">${h.done?"✔":"Faire"}</button>`
+
+habitDiv.appendChild(div)
+
+})
+
+// badges
+
+const badgeDiv=document.getElementById("badges")
+badgeDiv.innerHTML=""
+
+data.badges.forEach(b=>{
+
+const span=document.createElement("span")
+span.className="badge"
+span.innerText=b
+badgeDiv.appendChild(span)
+
+})
+
+// stats
+
+document.getElementById("statTasks").innerText=data.stats.tasks
+
+document.getElementById("statXP").innerText=data.stats.xp
+
+document.getElementById("statHabits").innerText=data.stats.habits
+
+}
+
+render()
+</script></body>
+  </html>
